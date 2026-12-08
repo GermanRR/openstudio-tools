@@ -1,0 +1,11 @@
+# Example of the optional "Per-zone CSV file" of the Thermal_bridges_EMS measure.
+# Columns: zone, junction, psi (W/m-K), length (m). An empty cell keeps the value of the measure arguments
+# (psi) or the length measured on the model. Junction keys: roof_wall, ground_floor_wall, exposed_floor_wall,
+# intermediate_floor_wall, corner_convex, corner_concave, internal_wall, window_lintel, window_sill, window_jamb,
+# skylight. "*" sets every psi of the zone. Any other name is an extra bridge and needs psi and length.
+# A ';' separator with decimal comma (Spanish Excel) is also accepted.
+zone,junction,psi,length
+Zone 1,intermediate_floor_wall,0.65,
+Zone 1,window_jamb,,12.4
+Attic,*,0,
+Zone 2,pillar,0.9,6.0
