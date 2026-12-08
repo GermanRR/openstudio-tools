@@ -7,6 +7,7 @@ Python **OpenStudio Measures** that add EnergyPlus modelling options and model c
 | [`ground_characteristics`](ground_characteristics/) | EnergyPlus Measure | Realistic ground heat transfer: monthly ground temperatures, the F/C-factor method or Kiva, configured from the measure without editing the IDF |
 | [`ideal_loads_all_params`](ideal_loads_all_params/) | EnergyPlus Measure | Heat recovery (sensible/enthalpy), outdoor-air economizer and demand-controlled ventilation for ideal loads air systems |
 | [`transmittance_info`](transmittance_info/) | Model Measure (*Apply Measure Now*) | U-values of the constructions and glazing applied in the model, calculated before simulating and shown in an HTML report |
+| [`thermal_bridges_ems`](thermal_bridges_ems/) | EnergyPlus Measure | Linear thermal bridges (ψ-values): junction lengths measured on the model, heat flow added with an EMS program or with an equivalent surface |
 
 **Tested with:** OpenStudio 3.11.0 (EnergyPlus 25.2.0).
 **Language:** English (arguments, run messages and reports).
@@ -17,7 +18,7 @@ Python **OpenStudio Measures** that add EnergyPlus modelling options and model c
 
 1. Copy the measure folder (for example `ground_characteristics/`) into your *My Measures* directory. In the OpenStudio Application, you can check or change it under *Preferences → Change My Measures Directory*.
 2. How you run it depends on the measure type:
-   - **EnergyPlus Measures** (`ground_characteristics`, `ideal_loads_all_params`): open the **Measures** tab, drag the measure into the **EnergyPlus Measures** section of the workflow, set the arguments and run the simulation.
+   - **EnergyPlus Measures** (`ground_characteristics`, `ideal_loads_all_params`, `thermal_bridges_ems`): open the **Measures** tab, drag the measure into the **EnergyPlus Measures** section of the workflow, set the arguments and run the simulation.
    - **`transmittance_info`**: use *Components & Measures → Apply Measure Now*. It runs immediately on the open model, without a simulation.
 
 The EnergyPlus Measures edit the IDF that OpenStudio generates at run time, not the `.osm` model. Their changes therefore do not appear in the OpenStudio Application. To see what each measure did, check the measure messages in the run log or the `in.idf` of the run.
@@ -204,13 +205,138 @@ Run with **Apply Measure Now**. The measure does not modify the model.
 
 ---
 
+## Thermal_bridges_EMS
+
+### Why
+
+EnergyPlus has no object for linear thermal bridges. In well-insulated buildings their share of the heat loss can be large (slab fronts, roof eaves, window reveals, corners), but adding them means editing the IDF by hand or using workarounds whose side effects are easy to miss. This measure adds the steady-state heat flow of the linear thermal bridges of every zone from two inputs:
+
+- the **linear thermal transmittance ψ** of each type of junction (W/m·K), for example calculated with THERM according to ISO 10211, or taken from a catalogue;
+- the **length** of each junction, which the measure **measures on the model**.
+
+Two methods are offered, so that they can be compared:
+
+- an **EMS program**;
+- an **equivalent surface**, a fictitious exterior wall per zone.
+
+### What it does
+
+For every zone, the measure computes
+
+H = Σ ψⱼ · Lⱼ  [W/K]  and  Q = H · (T_outdoor − T_zone)
+
+**Junction lengths, measured on the geometry.** An edge of an exterior wall that coincides with an edge of another surface is a junction. Its type depends on that other surface:
+
+| Junction (argument) | Detected where an exterior wall meets… |
+|---|---|
+| `psi_roof_wall` | an exterior roof (eaves, parapets, gables) |
+| `psi_ground_floor_wall` | a floor in contact with the ground |
+| `psi_exposed_floor_wall` | a floor over outdoor air |
+| `psi_intermediate_floor_wall` | an interior or adiabatic floor/ceiling (slab front) |
+| `psi_corner_convex` / `psi_corner_concave` | another exterior wall, at an outside / inside corner |
+| `psi_internal_wall` | an interior or adiabatic wall |
+| `psi_window_lintel`, `psi_window_sill`, `psi_window_jamb` | head, sill and sides of its windows and doors (doors have no sill) |
+| `psi_skylight` | perimeter of windows in exterior roofs |
+
+- **Shared junctions are split.** A junction shared by two zones or spaces (a slab front, a corner between zones, an interior wall meeting the façade) counts half for each.
+- **Coordinates are handled automatically.** Zone origins and rotations, and clockwise or counter-clockwise vertices, are taken into account.
+
+**Method `EMS` (default).**
+
+- **Object:** one `OtherEquipment` per zone, with no fuel and fully convective. It adds heat to or removes heat from the zone air, and consumes no energy.
+- **Control:** an EMS program sets its power at every time step from the outdoor air temperature at the height of the zone (*Zone Outdoor Air Drybulb Temperature*) and the zone air temperature of the previous time step.
+- **Sizing:** the program also runs during the sizing calculations, so the thermal bridges are included in the design loads.
+
+**Method `Surface` (equivalent surface).**
+
+- **Object:** one fictitious exterior wall per zone, `Outdoors`, `NoSun` and `NoWind`.
+- **Construction:** no-mass, with fixed convection coefficients of 3 W/m²K inside and 25 W/m²K outside, so that U = 1 W/m²K including the air films. Its area in m² therefore equals H in W/K.
+- **Absorptances:** solar and thermal absorptance are close to zero, so the wall exchanges heat only through those two coefficients.
+- **Placement:** 1 km away from the building, centred at the height of the zone centroid. EnergyPlus computes that centroid from the surfaces and uses its height for the outdoor temperature and the wind speed of the zone (infiltration, ventilation). A surface below the building would lower it. At that distance the wall does not shade the building.
+- **Zone volume:** fixed before the wall is added, so the wall does not change it.
+
+**Per-zone values (optional CSV file).** Each row of the file is `zone,junction,psi,length`. It can:
+
+- **override one zone:** change the ψ or the length of a junction type in that zone;
+- **remove the thermal bridges of a zone:** `Attic,*,0`;
+- **add bridges that the geometry cannot show:** for example `Zone 2,pillar,0.9,6`. Point bridges (χ) can be entered with the number of points as the length.
+
+A `;` separator with decimal comma is accepted. See [`docs/zone_values_example.csv`](thermal_bridges_ems/docs/zone_values_example.csv).
+
+**Outputs:**
+
+- **Run log:** H and the lengths of every zone.
+- **`thermal_bridges.csv`:** a table of zone, junction, ψ, length and H, written to the run folder of the measure.
+- **IDF comment:** the same table is written as a comment of each object created (`! Thermal bridges: junction=psi*length; ...`), so that a reporting measure can show the heat lost by each type of junction.
+- **Output variables:** the heat flow of the thermal bridges, at the chosen frequency.
+
+### Arguments
+
+| Argument | Default | Description |
+|---|---|---|
+| `method` | `EMS` | `EMS` or `Surface` (equivalent surface). |
+| `psi_<junction>` (11 arguments) | 0 W/m·K | ψ of each junction type (see the table above). 0 means not considered. |
+| `zone_csv` | empty | Path of the optional per-zone CSV file. |
+| `output_frequency` | `Hourly` | Reporting frequency of the thermal bridge heat flow, or `None`. |
+
+### Example
+
+**Test model:**
+
+- **Building:** L-shaped, two storeys of 3 m, four zones.
+- **HVAC and weather:** ideal loads, Denver TMY3 weather file, EnergyPlus 25.2.
+- **ψ-values (W/m·K):**
+
+| Junction | ψ |
+|---|---|
+| Slab front | 0.7 |
+| Ground floor | 0.6 |
+| Roof | 0.5 |
+| Lintel | 0.4 |
+| Skylight | 0.4 |
+| Sill | 0.3 |
+| Jamb | 0.2 |
+| Outside corner | 0.1 |
+| Interior wall | 0.05 |
+| Inside corner | −0.1 |
+
+The total conductance is H = 87.0 W/K.
+
+| Case | Annual heating demand (kWh) | Heating design load (W) |
+|---|---|---|
+| No thermal bridges | 8,013 | 4,390 |
+| `EMS` | 16,042 | 7,003 |
+| `Surface` | 16,044 | 7,003 |
+
+- **Lengths:** the measured lengths match a hand calculation exactly in the four zones. They still match with rotated zones and with clockwise vertices.
+- **Agreement between the methods:** the heat flow of both methods agrees within 0.06 % with H·ΔT computed from the temperatures reported by EnergyPlus.
+- **Design load:** it increases by exactly H·ΔT = 87.0 W/K × 30 K. The ψ-values were chosen high on purpose, so these figures only illustrate the method.
+
+### Limitations
+
+- **Steady state only.** The thermal mass of the bridge and the local surface temperatures (condensation risk) are not modelled.
+- **ψ-values must match the geometry.** They must refer to the same dimension system as the model geometry (external, internal or overall internal dimensions, ISO 14683). A ψ for external dimensions applied to a model drawn at the inner face, or the opposite, gives wrong results.
+- **Ground floors.** Do not combine the ground floor junction with F/C-factor or Kiva floors, which already include the heat loss of the slab edge. The measure warns about it.
+- **Attics.** The junction of a wall with a ceiling below an attic zone is classified as an intermediate floor. Check it in the CSV.
+- **Surface types.** Only `BuildingSurface:Detailed` and `FenestrationSurface:Detailed` are read. The OpenStudio translator always writes these.
+- **How the results appear in reports:**
+  - With `EMS`, standard EnergyPlus reports show the thermal bridges as internal gains (`OtherEquipment`).
+  - With `Surface`, the fictitious walls are added to the exterior wall area of the envelope reports.
+  - The `Surface` method cannot represent a zone with a negative total H. That zone is skipped with a warning.
+
+### Related work
+
+The [Thermal Bridging & Derating (TBD)](https://github.com/rd2/tbd) measure follows a different approach. It detects the major thermal bridges and derates the constructions, which spreads the bridge over the surface. `Thermal_bridges_EMS` keeps the bridges separate from the constructions, so their heat flow can be reported on its own.
+
+---
+
 ## Tests
 
-Each measure includes unit tests that run without a simulation:
+Each measure includes unit tests that run without a simulation. Every measure's code is in a module named `measure`, so run each test folder in its own `pytest` call:
 
 ```bash
 pip install openstudio==3.11.0 pytest
-pytest ground_characteristics/tests ideal_loads_all_params/tests transmittance_info/tests
+for m in ground_characteristics ideal_loads_all_params transmittance_info thermal_bridges_ems; do pytest $m/tests; done
 ```
 
 ## Compatibility with other versions

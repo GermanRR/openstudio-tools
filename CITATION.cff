@@ -1,23 +1,25 @@
 cff-version: 1.2.0
 message: "If you use these OpenStudio Measures in your research or teaching, please cite them as below."
 type: software
-title: "energyplus-tools: OpenStudio Measures for Building Energy Simulation"
+title: "openstudio-tools: OpenStudio Measures for Building Energy Simulation"
 abstract: >-
   A collection of Python OpenStudio Measures, tested with OpenStudio 3.11.0 and
   EnergyPlus 25.2.0, that add modelling options not available in the OpenStudio
   Application: ground heat transfer methods (Site:GroundTemperature:BuildingSurface,
   F/C-factor method and Kiva), heat recovery, economizer and demand-controlled
-  ventilation for ideal loads air systems, and a pre-simulation report of the
+  ventilation for ideal loads air systems, a pre-simulation report of the
   thermal transmittance (U-value) of the constructions and glazing applied in the
-  model (UNE-EN ISO 6946, ISO 15099 as in EnergyPlus, and UNE-EN 673).
+  model (UNE-EN ISO 6946, ISO 15099 as in EnergyPlus, and UNE-EN 673), and linear
+  thermal bridges (psi-values) with junction lengths measured on the model, added
+  with an EMS program or with an equivalent surface.
 authors:
   - family-names: "Ramos Ruiz"
     given-names: "Germán"
     affiliation: "Universidad de Navarra, School of Architecture, Department of Building Construction, Services and Structures"
     orcid: "https://orcid.org/0000-0002-6585-2197"
-version: "1.0.0"
-date-released: 2026-11-26
-repository-code: "https://github.com/GermanRR/energyplus-tools"
+version: "1.1.0"
+date-released: 2026-12-08
+repository-code: "https://github.com/GermanRR/openstudio-tools"
 license: Apache-2.0
 keywords:
   - OpenStudio
@@ -30,5 +32,8 @@ keywords:
   - Heat recovery
   - Thermal transmittance
   - U-value
+  - Thermal bridges
+  - Linear thermal transmittance
+  - Energy Management System (EMS)
 # If you later archive a release in Zenodo, add its DOI:
 # doi: "10.5281/zenodo.XXXXXXX"
