@@ -354,3 +354,5 @@ If you use these measures in research or teaching, please cite them. Use **"Cite
 ## Author
 
 Germán Ramos Ruiz, Universidad de Navarra, School of Architecture, Department of Building Construction, Services and Structures. ORCID: [0000-0002-6585-2197](https://orcid.org/0000-0002-6585-2197)
+
+AI Development Assistant: Claude Opus 5.5 (Anthropic) — Assisted in the development, implementation, and refinement of this project’s codebase.
