@@ -169,7 +169,7 @@ As a result, the effect of a heat recovery unit or free cooling on demand cannot
 
 ### Why
 
-DesignBuilder shows the U-value of every construction before a simulation. The OpenStudio Application does not: its SDK can compute a surface U-factor, but the interface does not display it, and the U-value of layered glazing is only known after running EnergyPlus. This measure fills that gap for teaching and for quick checks of a model. It reports U-values with the surface resistances of the Spanish Building Code (CTE) and with the values EnergyPlus reports. Placed side by side, they explain why different tools give different numbers for the same construction.
+Other softwares shows the U-value of every construction before a simulation. The OpenStudio Application does not: its SDK can compute a surface U-factor, but the interface does not display it, and the U-value of layered glazing is only known after running EnergyPlus. This measure fills that gap for teaching and for quick checks of a model. It reports U-values with the surface resistances of the Spanish Building Code (CTE) and with the values EnergyPlus reports. Placed side by side, they explain why different tools give different numbers for the same construction.
 
 ### What it does
 
